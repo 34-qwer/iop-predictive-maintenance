@@ -1,0 +1,70 @@
+# Start der Regelschleife (Simulation + Prädiktor + Wartungsagent):
+#   docker compose up --build sim predictor maintenance
+#
+# Auswertung der Wartungsstrategien (einmalig, schreibt data/eval_final.csv):
+#   docker compose run --rm evaluate
+#
+# Eigener Simulationslauf (Seed) und Geschwindigkeit:
+#   SEED=17 SPEED=2 docker compose up --build sim predictor maintenance
+
+x-build: &build
+  build: .
+  image: iop-printfarm:2.0
+
+services:
+  sim:
+    <<: *build
+    command:
+      - serve
+      - --endpoint=opc.tcp://0.0.0.0:4840/printfarm
+      - --speed=${SPEED:-2}
+      - --seed=${SEED:-1}
+      - --data-dir=/data
+    ports:
+      - "${OPCUA_PORT:-4840}:4840"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+  predictor:
+    <<: *build
+    entrypoint: ["python", "predictor_agent.py"]
+    environment:
+      OPC_URL: opc.tcp://sim:4840/printfarm
+      ASSIST_MODELS: /app/models
+      ASSIST_THRESHOLD: "0.4"
+    depends_on: [sim]
+    restart: on-failure
+
+  maintenance:
+    <<: *build
+    entrypoint: ["python", "maintenance_agent.py"]
+    environment:
+      OPC_URL: opc.tcp://sim:4840/printfarm
+      ASSIST_THRESHOLD: "0.4"
+    depends_on: [sim]
+    restart: on-failure
+
+  evaluate:
+    <<: *build
+    profiles: ["tools"]
+    command:
+      - evaluate
+      - --policy
+      - none
+      - periodic:14
+      - periodic:7
+      - slope:0.3
+      - assistant:Assistant
+      - --seeds
+      - 1-10
+      - --days
+      - "120"
+      - --out
+      - /data/eval_final.csv
+    environment:
+      ASSIST_MODELS: /app/models
+      ASSIST_HORIZON: "2880"
+      ASSIST_THRESHOLD: "0.4"
+    volumes:
+      - ./data:/data
