@@ -1,0 +1,5 @@
+sim_time;printer;state;risk;free_techs;result
+2026-01-30T08:00:21;2;ready;0.7696;2;ACCEPTED
+2026-01-30T08:00:21;0;ready;0.6522;2;ACCEPTED
+2026-02-02T08:01:21;5;ready;0.5976;2;ACCEPTED
+2026-02-02T08:01:21;0;ready;0.4706;2;ACCEPTED

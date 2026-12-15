@@ -1,0 +1,71 @@
+{
+  "360": {
+    "best_by_validation": "logistic",
+    "models": {
+      "logistic": {
+        "val_pr_auc": 0.3269799708285347,
+        "test_roc_auc": 0.8070474902346378,
+        "test_pr_auc": 0.41583900174234956,
+        "test_positive_share": 0.13313678330359222
+      },
+      "tree_depth4": {
+        "val_pr_auc": 0.29357914468162105,
+        "test_roc_auc": 0.802929379162262,
+        "test_pr_auc": 0.3682087979676325,
+        "test_positive_share": 0.13313678330359222
+      },
+      "knn25": {
+        "val_pr_auc": 0.29384159696751794,
+        "test_roc_auc": 0.7682019977397225,
+        "test_pr_auc": 0.3219715338002779,
+        "test_positive_share": 0.13313678330359222
+      }
+    }
+  },
+  "1440": {
+    "best_by_validation": "logistic",
+    "models": {
+      "logistic": {
+        "val_pr_auc": 0.5765650088399032,
+        "test_roc_auc": 0.7785124462264034,
+        "test_pr_auc": 0.6049145807163768,
+        "test_positive_share": 0.3046008224067034
+      },
+      "tree_depth4": {
+        "val_pr_auc": 0.5538422979613444,
+        "test_roc_auc": 0.7755440533275163,
+        "test_pr_auc": 0.5774566159340746,
+        "test_positive_share": 0.3046008224067034
+      },
+      "knn25": {
+        "val_pr_auc": 0.5316259850015165,
+        "test_roc_auc": 0.7430915823125,
+        "test_pr_auc": 0.5477899372502972,
+        "test_positive_share": 0.3046008224067034
+      }
+    }
+  },
+  "2880": {
+    "best_by_validation": "logistic",
+    "models": {
+      "logistic": {
+        "val_pr_auc": 0.7363856769646022,
+        "test_roc_auc": 0.7655754043401588,
+        "test_pr_auc": 0.7319105385703121,
+        "test_positive_share": 0.45635813484366516
+      },
+      "tree_depth4": {
+        "val_pr_auc": 0.7161919499338272,
+        "test_roc_auc": 0.7598015963732192,
+        "test_pr_auc": 0.7086515795639423,
+        "test_positive_share": 0.45635813484366516
+      },
+      "knn25": {
+        "val_pr_auc": 0.7024401682164384,
+        "test_roc_auc": 0.7281881668144844,
+        "test_pr_auc": 0.6841177058417914,
+        "test_positive_share": 0.45635813484366516
+      }
+    }
+  }
+}
