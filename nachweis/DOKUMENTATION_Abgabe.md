@@ -15,11 +15,11 @@ Das Modul F (Drift und Nachtraining) untersucht, wie sich die Wartungsstrategie 
 
 ## 2. Zusammenfassung
 
-Das Modell der logistischen Regression sagt Blockaden mit 48 Stunden Vorlauf zuverlässig voraus. Bei der Schwelle 0,4 liegt die Precision bei 0,61 und der Recall bei 0,79. Alle 61 Blockaden im Testzeitraum wurden vorher gewarnt, im Median 51,5 Stunden vorher.
+Das Modell der logistischen Regression erkennt Blockaden mit 48 Stunden Vorlauf. Bei der Schwelle 0,4 liegt die Precision bei 0,61 und der Recall bei 0,79, es gibt also viele Fehlalarme. Alle 61 Blockaden im Testzeitraum wurden vorher gewarnt, im Median 51,5 Stunden vorher.
 
 Im Vergleich über zehn Simulationsläufe zu je 120 Tagen senkt jede Wartungsregel die Kosten deutlich. Ohne Wartung betragen die Kosten im Mittel 75.677 €, mit Wartung alle 14 Tage 70.598 €, alle 7 Tage 65.512 €. Die Schwellenregel (slope 0,3) kostet 51.698 €, der Agent mit dem nachtrainierten Modell 51.455 €. Beide Verfahren liegen damit gleichauf.
 
-Das Nachtraining auf Daten mit Wartung hat den Agenten verbessert. In der frühen Auswertung sanken die Kosten von 64.554 € auf 53.932 € (Details unter Abweichung in Abschnitt 5). Der Agent bleibt jedoch nicht eindeutig besser als die einfache Schwellenregel.
+Das Nachtraining auf Daten mit Wartung hat den Agenten verbessert. In der frühen Auswertung sanken die Kosten von 64.554 € auf 53.932 € (Details in Abschnitt 6). Der Agent bleibt jedoch nicht eindeutig besser als die einfache Schwellenregel.
 
 ## 3. Konzept
 
@@ -57,7 +57,7 @@ Die logistische Regression war in allen drei Horizonten auf der Validierung am b
 
 ## 5. Phase 2: Regelkreis
 
-Drei Container laufen nebeneinander: `sim` (OPC UA-Server, Seed 1, 2 Simulationsminuten pro Sekunde), `predictor` und `maintenance`. Der Start erfolgt mit `docker compose up --build -d sim predictor maintenance`.
+Drei Container laufen nebeneinander: `sim` (OPC UA-Server, Seed 1, 2 Simulationsminuten pro Sekunde; der Kurs nennt 60 als Standard, bei höherer Geschwindigkeit hat der Prädiktor Minuten übersprungen), `predictor` und `maintenance`. Der Start erfolgt mit `docker compose up --build -d sim predictor maintenance`.
 
 Das Entscheidungsprotokoll zeigt die erste Wartung am 06.01.2026 um 08:01:21 Uhr: Drucker 0, Risiko 0,8258, zwei freie Techniker, Ergebnis ACCEPTED. Die Protokolle `decision_log.csv` und `predictor_log.csv` liegen im Ordner `nachweis`.
 
@@ -77,11 +77,11 @@ Befehl: `docker compose run --rm evaluate`. Strategien: keine Wartung, periodisc
 
 Weitere Kennzahlen (Mittel über 10 Seeds): Stillstand 1.888 h ohne Wartung gegenüber 1.083 h mit dem Agenten, Verfügbarkeit 0,89 gegenüber 0,94, verlorenes Filament 6.540 g gegenüber 3.461 g.
 
-Die Werte liegen nahe an der Referenz des Kurses (keine Wartung 163 Ausfälle und 75.625 €, 14 Tage 144 und 72.383 €, 7 Tage 122 und 64.928 €).
+Die Werte liegen nahe an der Referenz des Kurses (keine Wartung 163 Ausfälle und 75.625 €, 14 Tage 144 und 72.383 €, 7 Tage 122 und 64.928 €). Die Referenz nennt Mittelwerte über 5 Szenarien, wir haben 10 Seeds ausgewertet. Die Werte sind deshalb nicht identisch vergleichbar. Die finalen Seeds werden bei der Abgabe festgelegt; die Auswertung ist für sie wiederholbar.
 
 Die Schwelle 0,4 wurde auf Validierungsseeds (102 und 103, 60 Tage) geprüft. In Docker ergab sie 20.600 €, die Schwelle 0,12 dagegen 22.040 €. Die Vergleichswerte für 0,2 (26.360 €), 0,3 (21.408 €), 0,5 (24.303 €) und 0,6 (22.737 €) stammen aus der frühen Umgebung und sind in Docker noch nicht nachgerechnet.
 
-**Abweichung zu früheren Läufen.** Die frühen Läufe entstanden in einer lokalen Python-Umgebung (venv), die wir über PowerShell nutzten. Begonnen hatten wir mit Anaconda; Anaconda Navigator startete aber nicht, deshalb wechselten wir auf PowerShell. Die Endauswertung läuft in Docker. Die Paketversionen stimmen mit dem Container überein. Auf den Validierungsseeds ergibt Schwelle 0,4 in beiden Umgebungen exakt 20.599,90 €. Die Ursache der Abweichung der Kostenwerte (z. B. 86.750 € gegenüber 75.677 € für keine Wartung) ist nicht geklärt. Die Docker-Werte sind die Endergebnisse.
+**Abweichung zu früheren Läufen.** Frühe Läufe entstanden in einer lokalen Python-Umgebung. Die Endauswertung läuft in Docker mit den Paketversionen aus der `requirements.txt`. Auf den Validierungsseeds 102 und 103 ergibt Schwelle 0,4 in beiden Umgebungen dasselbe Ergebnis (20.599,90 €). Bei den Kostenwerten der früheren Läufe gibt es Abweichungen, deren Ursache wir nicht vollständig geklärt haben. Die Docker-Werte sind die Endergebnisse.
 
 ## 7. Modul F: Drift und Nachtraining
 
@@ -97,7 +97,7 @@ In der frühen Auswertung über zehn Seeds senkte das Nachtraining die Kosten de
 
 **1. Warum reicht hohe Genauigkeit allein nicht?** Ein Modell kann viele Ausfälle erkennen und trotzdem teuer sein. Bei 48 Stunden Vorlauf liegt die Precision bei 0,61. Rund 2.950 Minuten im Testzeitraum sind Fehlalarme. Jeder Fehlalarm kostet eine unnötige Wartung. Entscheidend ist deshalb das Kostenverhältnis von Fehlalarm und verpasstem Ausfall, nicht die Genauigkeit allein.
 
-**2. Wie weit muss man voraussehen, und was kosten Fehlalarme?** Wartung ist nur Montag bis Freitag von 8 bis 17 Uhr möglich. Ein Wochenende ohne Schicht dauert von Freitag 17 Uhr bis Montag 8 Uhr rund 63 Stunden. Eine Blockade am Samstag kann erst am Montag gewartet werden. Ein Vorlauf von 48 Stunden reicht dafür nicht, weil die Warnung spätestens am Freitagnachmittag kommen müsste. Unser Modell garantiert das nicht. Der Median der Vorwarnzeit von 51,5 Stunden liegt nahe an dieser Grenze. Die Kosten eines Fehlalarms bestehen aus Techniker- und Stillstandszeit, die einer verpassten Blockade aus Stillstand (im Mittel 11,7 Stunden) und verlorenem Filament.
+**2. Wie weit muss man voraussehen, und was kosten Fehlalarme?** Wartung ist nur Montag bis Freitag von 8 bis 17 Uhr möglich. Ein Wochenende ohne Schicht dauert von Freitag 17 Uhr bis Montag 8 Uhr rund 63 Stunden. Eine Blockade am Samstag kann deshalb frühestens am Montag gewartet werden. Um sie vorher zu verhindern, müsste die Warnung spätestens am Freitag um 17 Uhr kommen. Wie oft das Modell vor einem Wochenende rechtzeitig warnt, haben wir nicht gesondert ausgewertet. Die Kosten eines Fehlalarms bestehen aus Techniker- und Stillstandszeit, die einer verpassten Blockade aus Stillstand (im Mittel 11,7 Stunden) und verlorenem Filament.
 
 **3. Wie verändert die Strategie die Trainingsdaten?** Wenn der Agent wartet, sehen die Verläufe anders aus als ohne Wartung. Ein Modell, das nur mit Daten ohne Wartung trainiert wurde, passt danach schlechter. Das Nachtraining auf Daten mit Wartung hat den Agenten verbessert. Nach einer Strategieänderung sollte man neu trainieren.
 
@@ -109,11 +109,12 @@ In der frühen Auswertung über zehn Seeds senkte das Nachtraining die Kosten de
 
 ## 9. Ausblick
 
-Drei Punkte würden die Arbeit im Betrieb verbessern: ein koordinierender Agent, der knappe Techniker auf mehrere Drucker verteilt, eine Kostenregel mit kalibrierten Wahrscheinlichkeiten, und eine laufende Drift-Überwachung über längere Betriebszeit mit geplantem Nachtraining.
+Drei Punkte würden die Arbeit im Betrieb verbessern: Die Auswahl nach Risiko und Schicht übernimmt bisher der Wartungsagent. Eine eigene koordinierende Komponente, die knappe Techniker zwischen mehreren Agenten verteilt, haben wir nicht gebaut. Außerdem fehlen eine Kostenregel mit kalibrierten Wahrscheinlichkeiten und eine Drift-Überwachung über längere Betriebszeit mit geplantem Nachtraining.
 
 ## 10. Anhang: Reproduktion
 
-1. Repository klonen, `docker compose up --build -d sim predictor maintenance`
-2. Protokolle: `docker compose cp maintenance:/app/decision_log.csv .\nachweis\decision_log.csv`
-3. Auswertung: `docker compose run --rm evaluate`
-4. Training (venv): `python train.py data\train_seed101 --out models --register 2880`
+1. Repository klonen.
+2. Regelkreis starten: `docker compose up --build -d sim predictor maintenance`
+3. Protokoll sichern: `docker compose cp maintenance:/app/decision_log.csv .\nachweis\decision_log.csv`
+4. Auswertung: `docker compose run --rm evaluate`; die Ergebnisse stehen in `data/eval_final.csv`.
+5. Training des Modells: Der Training-Schritt ist nicht im `docker-compose.yml` enthalten. Er läuft mit `python train.py data\train_seed101 --out models --register 2880` in einer Umgebung mit den Paketen aus der `requirements.txt`.
