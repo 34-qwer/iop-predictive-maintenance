@@ -23,7 +23,7 @@ Das Nachtraining auf Daten mit Wartung hat den Agenten verbessert. In der frühe
 
 ## 3. Konzept
 
-Die Simulation erzeugt pro Minute Messwerte für jeden Drucker, darunter den kumulierten Stromverbrauch und den Zustand (idle, printing, ready, setup, error, maintenance). Aus dem Verbrauch berechnet der Prädiktor drei Merkmale: den Mittelwert der letzten 30 und 120 Minuten (E30, E120) und eine Steigung (slope). Das Merkmal E120 wird nur berechnet, wenn der Drucker mindestens 360 Minuten gedruckt hat.
+Die Simulation erzeugt pro Minute Messwerte für jeden Drucker, darunter den kumulierten Stromverbrauch und den Zustand (idle, printing, ready, setup, error, maintenance). Aus dem Verbrauch berechnet der Prädiktor drei Merkmale: den Mittelwert der letzten 30 und 120 Minuten (E30, E120) und eine Steigung (slope). Das Merkmal E120 wird nur berechnet, wenn der Drucker mindestens 360 Minuten gedruckt hat. Längere Fenster über Auftragsgrenzen hinweg haben wir nicht untersucht. Die Merkmale stammen nur aus dem kumulierten Stromverbrauch. Die versteckten Größen der Simulation werden nicht als Merkmal genutzt.
 
 Das Modell schätzt für jeden Drucker das Risiko, dass innerhalb des Horizonts eine Blockade auftritt. Der Prädiktor schreibt das Risiko als RiskScore zurück und setzt EarlyWarning, sobald das Risiko die Schwelle erreicht.
 
@@ -41,7 +41,9 @@ Der Wartungsagent startet eine Wartung über die Methode StartService, wenn alle
 | 24 h | logistisch | 0,577 | 0,779 | 0,605 |
 | 48 h | logistisch | 0,736 | 0,766 | 0,732 |
 
-Die logistische Regression war in allen drei Horizonten auf der Validierung am besten. Das Modell für 48 Stunden wurde in MLflow als `blockage-predictor` Version 1 mit dem Alias `production` registriert.
+Die logistische Regression war in allen drei Horizonten auf der Validierung am besten.
+
+**Begründung des Horizonts.** Wartung ist nur Montag bis Freitag von 8 bis 17 Uhr an stehenden Druckern möglich. Ein Horizont von 6 Stunden lässt oft keine Zeit für die nächste Schicht. Bei 48 Stunden steigt die Precision von 0,27 auf 0,61, der Recall bleibt bei rund 0,79. Ein Fehlalarm kostet eine Wartung von rund 55 €, eine verpasste Blockade rund 470 €. Deshalb wird der längere Horizont gewählt. Das Modell für 48 Stunden wurde in MLflow als `blockage-predictor` Version 1 mit dem Alias `production` registriert.
 
 **Trefferquote bei Schwelle 0,4 (Test, pro Minute).**
 
@@ -73,19 +75,21 @@ Befehl: `docker compose run --rm evaluate`. Strategien: keine Wartung, periodisc
 | Schwelle slope 0,3 | 54,6 | 265,6 | 51.698 € |
 | Agent (48 h, 0,4) | 51,4 | 268,8 | 51.455 € |
 
+Weitere Kennzahlen (Mittel über 10 Seeds): Stillstand 1.888 h ohne Wartung gegenüber 1.083 h mit dem Agenten, Verfügbarkeit 0,89 gegenüber 0,94, verlorenes Filament 6.540 g gegenüber 3.461 g.
+
 Die Werte liegen nahe an der Referenz des Kurses (keine Wartung 163 Ausfälle und 75.625 €, 14 Tage 144 und 72.383 €, 7 Tage 122 und 64.928 €).
 
-Die Schwelle 0,4 wurde auf Validierungsseeds (102 und 103, 60 Tage) geprüft. Sie war mit 20.600 € am günstigsten. Die Schwellen 0,2 (26.360 €), 0,3 (21.408 €), 0,5 (24.303 €) und 0,6 (22.737 €) waren teurer.
+Die Schwelle 0,4 wurde auf Validierungsseeds (102 und 103, 60 Tage) geprüft. In Docker ergab sie 20.600 €, die Schwelle 0,12 dagegen 22.040 €. Die Vergleichswerte für 0,2 (26.360 €), 0,3 (21.408 €), 0,5 (24.303 €) und 0,6 (22.737 €) stammen aus der frühen Umgebung und sind in Docker noch nicht nachgerechnet.
 
-**Abweichung zu früheren Läufen.** Die frühen Läufe entstanden in einer lokalen Python-Umgebung (venv), die wir über PowerShell nutzten. Begonnen hatten wir mit Anaconda; Anaconda Navigator startete aber nicht, deshalb wechselten wir auf PowerShell. Die Endauswertung läuft in Docker. Die Paketversionen stimmen mit dem Container überein. Die Ursache der Abweichung der Kostenwerte (z. B. 86.750 € gegenüber 75.677 € für keine Wartung) ist nicht geklärt. Die Docker-Werte sind die Endergebnisse.
+**Abweichung zu früheren Läufen.** Die frühen Läufe entstanden in einer lokalen Python-Umgebung (venv), die wir über PowerShell nutzten. Begonnen hatten wir mit Anaconda; Anaconda Navigator startete aber nicht, deshalb wechselten wir auf PowerShell. Die Endauswertung läuft in Docker. Die Paketversionen stimmen mit dem Container überein. Auf den Validierungsseeds ergibt Schwelle 0,4 in beiden Umgebungen exakt 20.599,90 €. Die Ursache der Abweichung der Kostenwerte (z. B. 86.750 € gegenüber 75.677 € für keine Wartung) ist nicht geklärt. Die Docker-Werte sind die Endergebnisse.
 
 ## 7. Modul F: Drift und Nachtraining
 
-Das erste Modell wurde auf Daten ohne Wartung trainiert. Sobald der Agent wartet, ändern sich die Verläufe des Stromverbrauchs. Das Modell passt dann schlechter.
+Ich habe Modul F gewählt, weil die Wartung die Daten selbst verändert. Das ist die Kernfrage des Regelkreises. Das erste Modell wurde auf Daten ohne Wartung trainiert. Sobald der Agent wartet, ändern sich die Verläufe des Stromverbrauchs. Das Modell passt dann schlechter.
 
 Für das Nachtraining wurde ein Datensatz mit der Schwellenregel (slope 0,3, Seed 201, 1000 Aufträge) erzeugt. Darauf wurde das Modell für 48 Stunden trainiert.
 
-Im Vergleich über zehn Seeds senkte das Nachtraining die Kosten des Agenten von 64.554 € auf 53.932 € und die Zahl der Blockaden von 62 auf 52. In der Docker-Auswertung liegen Agent und Schwellenregel gleichauf (51.455 € gegenüber 51.698 €). Die frühen Läufe in der lokalen Umgebung zeigten einen größeren Abstand zugunsten der Schwellenregel.
+In der frühen Auswertung über zehn Seeds senkte das Nachtraining die Kosten des Agenten von 64.554 € auf 53.932 € und die Zahl der Blockaden von 62 auf 52. In der Docker-Auswertung liegen Agent und Schwellenregel gleichauf (51.455 € gegenüber 51.698 €). Die frühen Läufe in der lokalen Umgebung zeigten einen größeren Abstand zugunsten der Schwellenregel.
 
 **Drift-Überwachung.** Das Skript `drift_monitor.py` liest das Prädiktor-Log und bildet jede Woche Median und Anteil der Warnungen ab. Die erste Woche dient als Referenz. Eine spätere Woche wird markiert, wenn der E120-Median um mehr als 10 %, der Risiko-Median um mehr als 0,05 oder der Anteil der Warnungen über 0,4 um mehr als 10 Prozentpunkte abweicht, oder wenn sich die Ausfallrate pro Drucker und Tag mehr als verdoppelt oder halbiert. Zwei markierte Wochen hintereinander heißen: Nachtraining prüfen. Der Prototyp wurde auf einem Log mit einer Woche getestet. Ein Befund über Drift braucht einen längeren Betrieb.
 
@@ -93,15 +97,15 @@ Im Vergleich über zehn Seeds senkte das Nachtraining die Kosten des Agenten von
 
 **1. Warum reicht hohe Genauigkeit allein nicht?** Ein Modell kann viele Ausfälle erkennen und trotzdem teuer sein. Bei 48 Stunden Vorlauf liegt die Precision bei 0,61. Rund 2.950 Minuten im Testzeitraum sind Fehlalarme. Jeder Fehlalarm kostet eine unnötige Wartung. Entscheidend ist deshalb das Kostenverhältnis von Fehlalarm und verpasstem Ausfall, nicht die Genauigkeit allein.
 
-**2. Wie weit muss man voraussehen, und was kosten Fehlalarme?** Die Vorwarnung muss ausreichen, um die Wartung in der nächsten Schicht durchzuführen. Über das Wochenende ohne Techniker muss die Warnung am Freitag kommen. Der Vorlauf von 48 Stunden deckt die 61 Ausfälle im Test ab. Die Kosten eines Fehlalarms bestehen aus Techniker- und Stillstandszeit, die einer verpassten Blockade aus Stillstand und verlorenem Filament.
+**2. Wie weit muss man voraussehen, und was kosten Fehlalarme?** Wartung ist nur Montag bis Freitag von 8 bis 17 Uhr möglich. Ein Wochenende ohne Schicht dauert von Freitag 17 Uhr bis Montag 8 Uhr rund 63 Stunden. Eine Blockade am Samstag kann erst am Montag gewartet werden. Ein Vorlauf von 48 Stunden reicht dafür nicht, weil die Warnung spätestens am Freitagnachmittag kommen müsste. Unser Modell garantiert das nicht. Der Median der Vorwarnzeit von 51,5 Stunden liegt nahe an dieser Grenze. Die Kosten eines Fehlalarms bestehen aus Techniker- und Stillstandszeit, die einer verpassten Blockade aus Stillstand (im Mittel 11,7 Stunden) und verlorenem Filament.
 
 **3. Wie verändert die Strategie die Trainingsdaten?** Wenn der Agent wartet, sehen die Verläufe anders aus als ohne Wartung. Ein Modell, das nur mit Daten ohne Wartung trainiert wurde, passt danach schlechter. Das Nachtraining auf Daten mit Wartung hat den Agenten verbessert. Nach einer Strategieänderung sollte man neu trainieren.
 
 **4. Grenzen der Simulation gegenüber der realen Anlage.** Die Simulation kennt nur die Ursachen, die modelliert wurden. Echte Blockaden haben weitere Ursachen, etwa Filamentfeuchte, Düsenverschleiß oder Umgebungstemperatur. Auch die Schicht- und Technikerlogik ist im Simulator fest vorgegeben. Die Ergebnisse zeigen, wie sich die Regel unter diesen Bedingungen verhält, sie sind keine Garantie für eine Anlage.
 
-**5. Welche Entscheidungen trifft der Agent allein, welche schlägt er nur vor?** Der Agent startet Wartungen selbst, wenn Schicht, Techniker, Drucker, Risiko und Zeitfenster passen. Die Aktion ist klein und betrifft einen Drucker. Ein Abbruch eines laufenden Drucks ist ausgeschlossen. Schwellen ändert und Modelle registriert nur ein Mensch.
+**5. Welche Entscheidungen trifft der Agent allein, welche schlägt er nur vor?** Der Agent startet Wartungen selbst, wenn Schicht, Techniker, Drucker, Risiko und Zeitfenster passen. Die Aktion ist klein und betrifft einen Drucker. Ein Abbruch eines laufenden Drucks ist ausgeschlossen. Das Ändern der Schwelle und das Registrieren neuer Modelle entscheidet ein Mensch.
 
-**6. Was muss sich für den echten Betrieb ändern?** Die Entscheidungsregel sollte Kosten je Fehlalarm und je verpasster Blockade berücksichtigen. Die Modellgüte im Betrieb muss überwacht werden, damit Drift früh auffällt. Nach Strategieänderungen ist Nachtraining mit Versionierung nötig. OPC UA braucht Zertifikate und Benutzerrechte, in der Simulation ist es anonym und unverschlüsselt. Die Protokolle müssen dauerhaft gespeichert und von einem Menschen geprüft werden.
+**6. Was muss sich für den echten Betrieb ändern?** Die Entscheidungsregel sollte Kosten je Fehlalarm und je verpasster Blockade berücksichtigen. Die Modellgüte im Betrieb muss überwacht werden, damit Drift früh auffällt. Nach Strategieänderungen ist Nachtraining mit Versionierung nötig. OPC UA braucht Zertifikate und Benutzerrechte, in der Simulation ist es anonym und unverschlüsselt. Die Protokolle müssen dauerhaft gespeichert und von einem Menschen geprüft werden. Dazu gehört, Labels aus dem Betrieb zu sammeln, denn eine Blockade wird erst nach dem Ereignis bekannt. Verantwortlich bleibt ein Mensch, der die Warnungen prüft und Entscheidungen freigibt.
 
 ## 9. Ausblick
 
