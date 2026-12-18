@@ -9,6 +9,8 @@ Repository: github.com/34-qwer/iop-predictive-maintenance
 
 In einer simulierten 3D-Druckerei mit sechs Druckern verstopfen die Düsen manchmal. Dann bricht der Druck ab, Filament geht verloren und der Drucker steht still. Ziel der Arbeit ist ein Regelkreis, der diese Ausfälle vorhersagt und rechtzeitig eine Wartung auslöst. Der Kreis besteht aus drei Teilen: der Simulation, einem Prädiktor, der das Risiko berechnet, und einem Wartungsagenten, der die Wartung startet. Die Teile kommunizieren nur über OPC UA. Der Regelkreis wird mit Docker gestartet.
 
+Die Arbeit ordnet sich in die Blöcke Digital Twin und KI ein. Der Regelkreis schreibt Befehle automatisch an die Anlage zurück. Nach der Klassifikation von Kritzinger ist er damit ein Digital Twin im Datenfluss, auch wenn das Modell nicht online aktualisiert wird. Die Blockaden sind selten. Das Klassenungleichgewicht wird deshalb mit gewichteten Klassen behandelt.
+
 Das Modul F (Drift und Nachtraining) untersucht, wie sich die Wartungsstrategie auf die Trainingsdaten auswirkt.
 
 ## 2. Zusammenfassung
@@ -17,7 +19,7 @@ Das Modell der logistischen Regression sagt Blockaden mit 48 Stunden Vorlauf zuv
 
 Im Vergleich über zehn Simulationsläufe zu je 120 Tagen senkt jede Wartungsregel die Kosten deutlich. Ohne Wartung betragen die Kosten im Mittel 75.677 €, mit Wartung alle 14 Tage 70.598 €, alle 7 Tage 65.512 €. Die Schwellenregel (slope 0,3) kostet 51.698 €, der Agent mit dem nachtrainierten Modell 51.455 €. Beide Verfahren liegen damit gleichauf.
 
-Das Nachtraining auf Daten mit Wartung hat den Agenten verbessert. In der früheren Auswertung in der Python-Umgebung sanken die Kosten von 64.554 € auf 53.932 €. Der Agent bleibt jedoch nicht eindeutig besser als die einfache Schwellenregel.
+Das Nachtraining auf Daten mit Wartung hat den Agenten verbessert. In der frühen Auswertung sanken die Kosten von 64.554 € auf 53.932 € (Details unter Abweichung in Abschnitt 5). Der Agent bleibt jedoch nicht eindeutig besser als die einfache Schwellenregel.
 
 ## 3. Konzept
 
@@ -57,7 +59,7 @@ Drei Container laufen nebeneinander: `sim` (OPC UA-Server, Seed 1, 2 Simulations
 
 Das Entscheidungsprotokoll zeigt die erste Wartung am 06.01.2026 um 08:01:21 Uhr: Drucker 0, Risiko 0,8258, zwei freie Techniker, Ergebnis ACCEPTED. Die Protokolle `decision_log.csv` und `predictor_log.csv` liegen im Ordner `nachweis`.
 
-Die Entscheidungsregel berücksichtigt nur Schwelle und Zeitfenster, nicht die Kosten je Entscheidung. Das ist eine bewusste Vereinfachung, die in der Reflexion behandelt wird.
+**Entscheidungsregel und Kosten.** Eine Wartung wird gestartet, wenn der Drucker steht, eine Schicht läuft, ein Techniker frei ist, der Service spätestens um 16:15 Uhr beginnt und das Risiko mindestens 0,4 beträgt. Die Schwelle ist eine Kostenentscheidung. Aus den Kosten ergibt sich eine einfache Rechnung: Eine Wartung kostet rund 55 € (30 € plus 40 €/h für rund 37 Minuten). Eine Blockade kostet rund 470 €, weil sie im Mittel rund 11,7 Stunden Stillstand verursacht. Daraus folgt die Schwelle 55 / 470 ≈ 0,12. Auf den Validierungsseeds 102 und 103 (60 Tage) verursacht diese Schwelle Kosten von 22.040 €, die Schwelle 0,4 nur 20.600 €. Der Score des Modells ist keine kalibrierte Wahrscheinlichkeit (Median im Training 0,47). Deshalb wird die Schwelle über die simulierten Kosten bestimmt und nicht über die einfache Rechnung.
 
 ## 6. Phase 2: Auswertung
 
@@ -75,7 +77,7 @@ Die Werte liegen nahe an der Referenz des Kurses (keine Wartung 163 Ausfälle un
 
 Die Schwelle 0,4 wurde auf Validierungsseeds (102 und 103, 60 Tage) geprüft. Sie war mit 20.600 € am günstigsten. Die Schwellen 0,2 (26.360 €), 0,3 (21.408 €), 0,5 (24.303 €) und 0,6 (22.737 €) waren teurer.
 
-**Abweichung zu früheren Läufen.** Die früheren Auswertungen in der Python-Umgebung ergaben für keine Wartung 86.750 € und für die Schwellenregel 49.205 €. Die Paketversionen stimmen mit dem Container überein, die Ursache ist nicht geklärt. Ich verwende deshalb nur die Docker-Werte.
+**Abweichung zu früheren Läufen.** Die frühen Läufe entstanden in einer lokalen Python-Umgebung (venv), die wir über PowerShell nutzten. Begonnen hatten wir mit Anaconda; Anaconda Navigator startete aber nicht, deshalb wechselten wir auf PowerShell. Die Endauswertung läuft in Docker. Die Paketversionen stimmen mit dem Container überein. Die Ursache der Abweichung der Kostenwerte (z. B. 86.750 € gegenüber 75.677 € für keine Wartung) ist nicht geklärt. Die Docker-Werte sind die Endergebnisse.
 
 ## 7. Modul F: Drift und Nachtraining
 
@@ -83,7 +85,9 @@ Das erste Modell wurde auf Daten ohne Wartung trainiert. Sobald der Agent wartet
 
 Für das Nachtraining wurde ein Datensatz mit der Schwellenregel (slope 0,3, Seed 201, 1000 Aufträge) erzeugt. Darauf wurde das Modell für 48 Stunden trainiert.
 
-Im Vergleich über zehn Seeds in der Python-Umgebung senkte das Nachtraining die Kosten des Agenten von 64.554 € auf 53.932 € und die Zahl der Blockaden von 62 auf 52. Der Agent blieb damit knapp hinter der Schwellenregel (49.205 € in derselben Umgebung).
+Im Vergleich über zehn Seeds senkte das Nachtraining die Kosten des Agenten von 64.554 € auf 53.932 € und die Zahl der Blockaden von 62 auf 52. In der Docker-Auswertung liegen Agent und Schwellenregel gleichauf (51.455 € gegenüber 51.698 €). Die frühen Läufe in der lokalen Umgebung zeigten einen größeren Abstand zugunsten der Schwellenregel.
+
+**Drift-Überwachung.** Das Skript `drift_monitor.py` liest das Prädiktor-Log und bildet jede Woche Median und Anteil der Warnungen ab. Die erste Woche dient als Referenz. Eine spätere Woche wird markiert, wenn der E120-Median um mehr als 10 %, der Risiko-Median um mehr als 0,05 oder der Anteil der Warnungen über 0,4 um mehr als 10 Prozentpunkte abweicht, oder wenn sich die Ausfallrate pro Drucker und Tag mehr als verdoppelt oder halbiert. Zwei markierte Wochen hintereinander heißen: Nachtraining prüfen. Der Prototyp wurde auf einem Log mit einer Woche getestet. Ein Befund über Drift braucht einen längeren Betrieb.
 
 ## 8. Reflexion
 
@@ -99,7 +103,11 @@ Im Vergleich über zehn Seeds in der Python-Umgebung senkte das Nachtraining die
 
 **6. Was muss sich für den echten Betrieb ändern?** Die Entscheidungsregel sollte Kosten je Fehlalarm und je verpasster Blockade berücksichtigen. Die Modellgüte im Betrieb muss überwacht werden, damit Drift früh auffällt. Nach Strategieänderungen ist Nachtraining mit Versionierung nötig. OPC UA braucht Zertifikate und Benutzerrechte, in der Simulation ist es anonym und unverschlüsselt. Die Protokolle müssen dauerhaft gespeichert und von einem Menschen geprüft werden.
 
-## 9. Anhang: Reproduktion
+## 9. Ausblick
+
+Drei Punkte würden die Arbeit im Betrieb verbessern: ein koordinierender Agent, der knappe Techniker auf mehrere Drucker verteilt, eine Kostenregel mit kalibrierten Wahrscheinlichkeiten, und eine laufende Drift-Überwachung über längere Betriebszeit mit geplantem Nachtraining.
+
+## 10. Anhang: Reproduktion
 
 1. Repository klonen, `docker compose up --build -d sim predictor maintenance`
 2. Protokolle: `docker compose cp maintenance:/app/decision_log.csv .\nachweis\decision_log.csv`
