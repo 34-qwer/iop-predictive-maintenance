@@ -77,11 +77,11 @@ Befehl: `docker compose run --rm evaluate`. Strategien: keine Wartung, periodisc
 
 Weitere Kennzahlen (Mittel über 10 Seeds): Stillstand 1.888 h ohne Wartung gegenüber 1.083 h mit dem Agenten, Verfügbarkeit 0,89 gegenüber 0,94, verlorenes Filament 6.540 g gegenüber 3.461 g.
 
-Die Werte liegen nahe an der Referenz des Kurses (keine Wartung 163 Ausfälle und 75.625 €, 14 Tage 144 und 72.383 €, 7 Tage 122 und 64.928 €). Die Referenz nennt Mittelwerte über 5 Szenarien, wir haben 10 Seeds ausgewertet. Die Werte sind deshalb nicht identisch vergleichbar. Die finalen Seeds werden bei der Abgabe festgelegt; die Auswertung ist für sie wiederholbar.
+Die Werte liegen nahe an der Referenz des Kurses (keine Wartung 163 Ausfälle und 75.625 €, 14 Tage 144 und 72.383 €, 7 Tage 122 und 64.928 €). Die Referenz nennt Mittelwerte über 5 Szenarien, wir haben 10 Seeds ausgewertet. Die Werte sind deshalb nicht identisch vergleichbar.
 
 Die Schwelle 0,4 wurde auf Validierungsseeds (102 und 103, 60 Tage) geprüft. In Docker ergab sie 20.600 €, die Schwelle 0,12 dagegen 22.040 €. Die Vergleichswerte für 0,2 (26.360 €), 0,3 (21.408 €), 0,5 (24.303 €) und 0,6 (22.737 €) stammen aus der frühen Umgebung und sind in Docker noch nicht nachgerechnet.
 
-**Abweichung zu früheren Läufen.** Frühe Läufe entstanden in einer lokalen Python-Umgebung. Die Endauswertung läuft in Docker mit den Paketversionen aus der `requirements.txt`. Auf den Validierungsseeds 102 und 103 ergibt Schwelle 0,4 in beiden Umgebungen dasselbe Ergebnis (20.599,90 €). Bei den Kostenwerten der früheren Läufe gibt es Abweichungen, deren Ursache wir nicht vollständig geklärt haben. Die Docker-Werte sind die Endergebnisse.
+**Abweichung zu früheren Läufen.** Frühe Läufe entstanden in einer lokalen Python-Umgebung und weichen bei den Kosten ab. Die Endergebnisse stammen aus Docker mit den Paketversionen aus der `requirements.txt`.
 
 ## 7. Modul F: Drift und Nachtraining
 
